@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>文字数カウント</title>
+
+<style>
+body{
+  font-family:sans-serif;
+  background:#f5f5f5;
+  padding:20px;
+  margin:0;
+}
+
+.container{
+  max-width:800px;
+  margin:0 auto;
+  width:100%;
+  box-sizing:border-box;
+}
+
+.count{
+  font-size:18px;
+  margin-bottom:8px;
+  font-weight:bold;
+}
+
+.count-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:8px;
+}
+
+#msg{
+  min-width:120px;
+  text-align:right;
+  color:#2c7a2c;
+  font-size:14px;
+  font-weight:bold;
+}
+
+button{
+  padding:6px 12px;
+  margin:4px;
+  cursor:pointer;
+  border-radius:6px;
+  border:1px solid #333;
+  background:#fff;
+}
+
+textarea{
+  width:100%;
+  height:420px;
+  font-size:16px;
+  line-height:1.6;
+  padding:12px;
+  border:2px solid #333;
+  border-radius:8px;
+  box-sizing:border-box;
+  resize:vertical;
+}
+
+.dict-area{
+  margin-top:15px;
+  padding:10px;
+  background:#fff;
+  border:2px solid #333;
+  border-radius:8px;
+}
+
+/* 検索 */
+.search-wrap{
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:8px;
+  margin-bottom:10px;
+}
+
+#searchInput{
+  padding:6px;
+  width:180px;
+  border:2px solid #333;
+  border-radius:6px;
+}
+
+.search-count{
+  font-size:13px;
+  color:#555;
+  min-width:60px;
+  text-align:right;
+}
+
+/* 保存名 */
+#completeName{
+  padding:6px;
+  width:160px;
+  flex:none;
+  border:2px solid #333;
+  border-radius:6px;
+}
+
+/* 完成品保存サイド */
+.side-toggle{
+  position:fixed;
+  top:50%;
+  right:0;
+  transform:translateY(-50%);
+  background:rgba(0,0,0,0.35);
+  color:#fff;
+  font-size:28px;
+  padding:18px 10px;
+  cursor:pointer;
+  border-radius:10px 0 0 10px;
+  user-select:none;
+  z-index:999;
+}
+
+.side-panel{
+  position:fixed;
+  top:0;
+  right:-320px;
+  width:300px;
+  height:100%;
+  background:#ffffff;
+  border-left:2px solid #333;
+  box-shadow:-3px 0 10px rgba(0,0,0,0.2);
+  transition:0.25s;
+  overflow-y:auto;
+  padding:15px;
+  box-sizing:border-box;
+  z-index:998;
+}
+
+.side-panel.open{
+  right:0;
+}
+
+.saved-item{
+  border:1px solid #ccc;
+  border-radius:6px;
+  padding:6px;
+  margin-bottom:6px;
+  background:#fcfcfc;
+}
+
+.saved-title{
+  font-weight:bold;
+  margin-bottom:6px;
+  word-break:break-all;
+}
+
+.saved-buttons button{
+  margin-right:4px;
+  padding:3px 7px;
+  font-size:12px;
+}
+
+.preview{
+  font-size:11px;
+  color:#666;
+  margin-top:4px;
+  white-space:pre-wrap;
+  max-height:70px;
+  overflow:hidden;
+  line-height:1.4;
+}
+</style>
+</head>
+
+<body>
+
+<!-- 開閉 -->
+<div class="side-toggle" id="sideToggle" onclick="togglePanel()">◀</div>
+
+<!-- サイド -->
+<div class="side-panel" id="sidePanel">
+
+<h3>完成品保存</h3>
+
+<div id="completeList"></div>
+
+</div>
+
+<div class="container">
+
+<div class="count-row">
+
+  <div class="count">
+    文字数: <span id="charCount">0</span>
+  </div>
+
+  <div id="msg"></div>
+
+</div>
+
+<div style="
+margin-bottom:10px;
+font-size:13px;
+color:#555;
+line-height:1.6;
+">
+絵文字検索：Win + .
+　検索欄：Ctrl + F
+　解除：Esc
+</div>
+
+<!-- 検索 -->
+<div class="search-wrap">
+
+<input
+  id="searchInput"
+  placeholder="文字検索"
+>
+
+<div
+  class="search-count"
+  id="searchCount"
+></div>
+
+</div>
+
+<!-- 操作 -->
+<button tabindex="11" onclick="copyText()">コピー</button>
+<button tabindex="12" onclick="pasteText()">貼り付け</button>
+<button tabindex="13" onclick="clearText()">消去</button>
+
+<!-- 保存 -->
+<input
+  id="completeName"
+  placeholder="保存名（空なら一時保存）"
+>
+
+<button tabindex="14" onclick="saveData()">
+保存
+</button>
+
+<button tabindex="15" onclick="loadText()">
+呼び出し
+</button>
+
+<!-- 記号 -->
+<div>
+<button tabindex="1" onclick="wrapText('「','」')">「」</button>
+<button tabindex="2" onclick="wrapText('(',')')">()</button>
+<button tabindex="3" onclick="wrapText('“','”')">“”</button>
+<button tabindex="4" onclick="wrapText('『','』')">『』</button>
+
+<button tabindex="8" onclick="addDakuten()">濁点</button>
+<button tabindex="9" onclick="addHandakuten()">半濁点</button>
+<button tabindex="10" onclick="removeMarks()">解除</button>
+</div>
+
+<textarea id="textInput" tabindex="16"></textarea>
+
+<!-- 辞書 -->
+<div class="dict-area">
+
+<h3>単語登録</h3>
+
+<input id="wordInput" tabindex="6">
+
+<button tabindex="7" onclick="addWord()">
+登録
+</button>
+
+<div id="wordList"></div>
+
+</div>
+
+</div>
+
+<script>
+
+const textarea = document.getElementById("textInput");
+const counter = document.getElementById("charCount");
+const msg = document.getElementById("msg");
+
+const searchInput =
+  document.getElementById("searchInput");
+
+const searchCount =
+  document.getElementById("searchCount");
+
+const mirror =
+  document.createElement("div");
+
+mirror.style.position = "absolute";
+mirror.style.visibility = "hidden";
+mirror.style.whiteSpace = "pre-wrap";
+mirror.style.wordWrap = "break-word";
+mirror.style.overflowWrap = "break-word";
+
+document.body.appendChild(mirror);
+
+let searchResults = [];
+let currentSearchIndex = 0;
+
+/* 上書き保存用 */
+let currentLoadedSave = null;
+
+window.onload = () => {
+  textarea.focus();
+};
+
+textarea.addEventListener("input", () => {
+  counter.textContent = textarea.value.length;
+});
+
+
+// メッセージ
+function show(t){
+
+  msg.textContent = t;
+
+  clearTimeout(show.timer);
+
+  show.timer = setTimeout(() => {
+    msg.textContent = "";
+  },1500);
+}
+
+
+// コピー
+function copyText(){
+
+  navigator.clipboard.writeText(
+    textarea.value
+  )
+  .then(() => show("コピー"));
+}
+
+
+// 貼り付け
+function pasteText(){
+
+  navigator.clipboard.readText()
+  .then(t => {
+
+    const s = textarea.selectionStart;
+
+    textarea.value =
+      textarea.value.slice(0,s)
+      + t +
+      textarea.value.slice(s);
+
+    textarea.setSelectionRange(
+      s + t.length,
+      s + t.length
+    );
+
+    textarea.focus();
+
+    counter.textContent =
+      textarea.value.length;
+  });
+}
+
+
+// 消去
+function clearText(){
+
+  textarea.value = "";
+
+  counter.textContent = 0;
+
+  currentLoadedSave = null;
+
+  document.getElementById(
+    "completeName"
+  ).value = "";
+
+  textarea.focus();
+}
+
+
+/* 保存 */
+function saveData(){
+
+  const name =
+    document.getElementById("completeName")
+    .value.trim();
+
+  // 呼び出し中 → 上書き
+  if(currentLoadedSave !== null){
+
+    const arr = getCompleteSaves();
+
+    arr[currentLoadedSave] = {
+      name:name || "無題",
+      text:textarea.value,
+      date:new Date().toLocaleString()
+    };
+
+    localStorage.setItem(
+      "completeSaves",
+      JSON.stringify(arr)
+    );
+
+    renderCompleteList();
+
+    show("上書き保存");
+
+    return;
+  }
+
+  // 名前なし → 一時保存
+  if(!name){
+
+    localStorage.setItem(
+      "savedText",
+      textarea.value
+    );
+
+    show("一時保存");
+
+    return;
+  }
+
+  // 新規完成品保存
+  const arr = getCompleteSaves();
+
+  arr.unshift({
+    name:name,
+    text:textarea.value,
+    date:new Date().toLocaleString()
+  });
+
+  currentLoadedSave = 0;
+
+  localStorage.setItem(
+    "completeSaves",
+    JSON.stringify(arr)
+  );
+
+  renderCompleteList();
+
+  show("完成品保存");
+}
+
+
+// 呼び出し
+function loadText(){
+
+  const t =
+    localStorage.getItem("savedText");
+
+  if(t !== null){
+
+    textarea.value = t;
+
+    counter.textContent = t.length;
+
+    currentLoadedSave = null;
+
+    document.getElementById(
+      "completeName"
+    ).value = "";
+
+    textarea.focus();
+  }
+}
+
+
+// 囲み
+function wrapText(a,b){
+
+  const s = textarea.selectionStart;
+  const e = textarea.selectionEnd;
+
+  const t = textarea.value;
+
+  textarea.value =
+    t.slice(0,s)
+    + a
+    + t.slice(s,e)
+    + b
+    + t.slice(e);
+
+  textarea.setSelectionRange(
+    s + a.length,
+    e + a.length
+  );
+
+  textarea.focus();
+
+  counter.textContent =
+    textarea.value.length;
+}
+
+
+// 濁点
+// 濁点
+function applyMark(m){
+
+  const s = textarea.selectionStart;
+  const e = textarea.selectionEnd;
+
+  const t = textarea.value;
+
+  // ★未選択ならカーソル位置に直接入力
+  if(s === e){
+
+    textarea.value =
+      t.slice(0,s)
+      + m
+      + t.slice(s);
+
+    textarea.setSelectionRange(
+      s + m.length,
+      s + m.length
+    );
+
+    textarea.focus();
+
+    counter.textContent =
+      textarea.value.length;
+
+    return;
+  }
+
+  // ★範囲選択時は今まで通り
+  let sel = t.slice(s,e);
+
+  let r = "";
+
+  for(let c of sel){
+
+    if(
+      /[\u3040-\u30FF\u4E00-\u9FFF]/.test(c)
+      && c !== "゛"
+      && c !== "゜"
+    ){
+      r += c + m;
+    }
+    else{
+      r += c;
+    }
+  }
+
+  textarea.value =
+    t.slice(0,s)
+    + r
+    + t.slice(e);
+
+  textarea.setSelectionRange(
+    s,
+    s + r.length
+  );
+
+  textarea.focus();
+
+  counter.textContent =
+    textarea.value.length;
+}
+
+function addDakuten(){
+  applyMark("゛");
+}
+
+function addHandakuten(){
+  applyMark("゜");
+}
+
+
+// 濁点解除
+function removeMarks(){
+
+  const s = textarea.selectionStart;
+  const e = textarea.selectionEnd;
+
+  if(s === e) return;
+
+  const t = textarea.value;
+
+  const r =
+    t.slice(s,e)
+    .replace(/[゛゜]/g,"");
+
+  textarea.value =
+    t.slice(0,s)
+    + r
+    + t.slice(e);
+
+  textarea.setSelectionRange(
+    s,
+    s + r.length
+  );
+
+  textarea.focus();
+
+  counter.textContent =
+    textarea.value.length;
+}
+
+
+// 辞書
+function getWords(){
+
+  return JSON.parse(
+    localStorage.getItem("words")
+    || "[]"
+  );
+}
+
+function addWord(){
+
+  const i =
+    document.getElementById("wordInput");
+
+  const w = i.value.trim();
+
+  if(!w) return;
+
+  const arr = getWords();
+
+  arr.push(w);
+
+  localStorage.setItem(
+    "words",
+    JSON.stringify(arr)
+  );
+
+  i.value = "";
+
+  renderWords();
+}
+
+function renderWords(){
+
+  const list =
+    document.getElementById("wordList");
+
+  list.innerHTML = "";
+
+  getWords().forEach((w,i)=>{
+
+    const wrap =
+      document.createElement("div");
+
+    wrap.style.display = "inline-block";
+
+    const b =
+      document.createElement("button");
+
+    b.textContent = w;
+    b.tabIndex = 5;
+
+    b.onclick = () => insertWord(w);
+
+    const d =
+      document.createElement("button");
+
+    d.textContent = "×";
+    d.tabIndex = -1;
+
+    d.onclick = () => delWord(i);
+
+    wrap.appendChild(b);
+    wrap.appendChild(d);
+
+    list.appendChild(wrap);
+  });
+}
+
+function insertWord(w){
+
+  const s = textarea.selectionStart;
+
+  textarea.value =
+    textarea.value.slice(0,s)
+    + w
+    + textarea.value.slice(s);
+
+  textarea.setSelectionRange(
+    s + w.length,
+    s + w.length
+  );
+
+  textarea.focus();
+
+  counter.textContent =
+    textarea.value.length;
+}
+
+function delWord(i){
+
+  const arr = getWords();
+
+  arr.splice(i,1);
+
+  localStorage.setItem(
+    "words",
+    JSON.stringify(arr)
+  );
+
+  renderWords();
+}
+
+renderWords();
+
+
+// 完成品保存
+function getCompleteSaves(){
+
+  return JSON.parse(
+    localStorage.getItem("completeSaves")
+    || "[]"
+  );
+}
+
+function renderCompleteList(){
+
+  const list =
+    document.getElementById("completeList");
+
+  list.innerHTML = "";
+
+  const arr = getCompleteSaves();
+
+  arr.forEach((item,index)=>{
+
+    const div =
+      document.createElement("div");
+
+    div.className = "saved-item";
+
+    const previewText =
+      item.text
+      .replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;");
+
+    div.innerHTML = `
+      <div class="saved-title">
+        ${item.name}
+      </div>
+
+      <div style="font-size:11px;color:#666;">
+        ${item.date || ""}
+      </div>
+
+      <div class="saved-buttons">
+
+        <button onclick="loadComplete(${index})">
+          呼び出し
+        </button>
+
+        <button onclick="deleteComplete(${index},event)">
+          削除
+        </button>
+
+      </div>
+
+      <div class="preview">
+        ${previewText}
+      </div>
+    `;
+
+    list.appendChild(div);
+  });
+}
+
+function loadComplete(i){
+
+  const arr = getCompleteSaves();
+
+  textarea.value = arr[i].text;
+
+  document.getElementById(
+    "completeName"
+  ).value = arr[i].name;
+
+  currentLoadedSave = i;
+
+  counter.textContent =
+    textarea.value.length;
+
+  textarea.focus();
+
+  show("呼び出し");
+}
+
+function deleteComplete(i,event){
+
+  event.stopPropagation();
+
+  const arr = getCompleteSaves();
+
+  if(!confirm("削除する？")) return;
+
+  arr.splice(i,1);
+
+  localStorage.setItem(
+    "completeSaves",
+    JSON.stringify(arr)
+  );
+
+  renderCompleteList();
+}
+
+renderCompleteList();
+
+
+// パネル開閉
+function togglePanel(){
+
+  const panel =
+    document.getElementById("sidePanel");
+
+  const toggle =
+    document.getElementById("sideToggle");
+
+  panel.classList.toggle("open");
+
+  if(panel.classList.contains("open")){
+    toggle.textContent = "▶";
+  }
+  else{
+    toggle.textContent = "◀";
+  }
+}
+
+
+// パネル外クリック
+document.addEventListener("click", function(e){
+
+  const panel =
+    document.getElementById("sidePanel");
+
+  const toggle =
+    document.getElementById("sideToggle");
+
+  if(!panel.classList.contains("open")){
+    return;
+  }
+
+  if(panel.contains(e.target)) return;
+
+  if(toggle.contains(e.target)) return;
+
+  panel.classList.remove("open");
+
+  toggle.textContent = "◀";
+});
+
+
+// 通常Tab
+document.addEventListener("keydown", function(e){
+
+  if(e.key !== "Tab") return;
+
+  if(
+    searchInput.value.trim() !== "" &&
+    searchResults.length > 0
+  ){
+    return;
+  }
+
+  const focusables = Array.from(
+    document.querySelectorAll(
+      '[tabindex]:not([tabindex="-1"])'
+    )
+  ).sort((a,b)=>a.tabIndex-b.tabIndex);
+
+  const first = focusables[0];
+
+  const last =
+    focusables[focusables.length - 1];
+
+  if(
+    !e.shiftKey &&
+    document.activeElement === last
+  ){
+    e.preventDefault();
+    first.focus();
+  }
+
+  if(
+    e.shiftKey &&
+    document.activeElement === first
+  ){
+    e.preventDefault();
+    last.focus();
+  }
+});
+
+
+// 検索
+function runSearch(){
+
+  const word =
+    searchInput.value.trim();
+
+  searchResults = [];
+  currentSearchIndex = 0;
+
+  searchCount.textContent = "";
+
+  if(!word) return;
+
+  const text = textarea.value;
+
+  let index = 0;
+
+  while(true){
+
+    index = text.indexOf(word,index);
+
+    if(index === -1) break;
+
+    searchResults.push(index);
+
+    index += word.length;
+  }
+
+  if(searchResults.length > 0){
+
+    moveToSearchResult(0);
+
+    updateSearchCount();
+
+  }
+  else{
+
+    searchCount.textContent = "0件";
+
+    show("見つかりません");
+  }
+}
+
+
+// 件数表示
+function updateSearchCount(){
+
+  if(searchResults.length === 0){
+
+    searchCount.textContent = "";
+    return;
+  }
+
+  searchCount.textContent =
+    (currentSearchIndex + 1)
+    + " / "
+    + searchResults.length;
+}
+
+
+// 移動
+function moveToSearchResult(i){
+
+  const word =
+    searchInput.value.trim();
+
+  if(!word) return;
+
+  if(searchResults.length === 0)
+    return;
+
+  currentSearchIndex = i;
+
+  updateSearchCount();
+
+  const pos = searchResults[i];
+
+  textarea.focus();
+
+  textarea.setSelectionRange(
+    pos,
+    pos + word.length
+  );
+
+  requestAnimationFrame(() => {
+
+    const style =
+      window.getComputedStyle(textarea);
+
+    mirror.style.font =
+      style.font;
+
+    mirror.style.lineHeight =
+      style.lineHeight;
+
+    mirror.style.padding =
+      style.padding;
+
+    mirror.style.border =
+      style.border;
+
+    mirror.style.boxSizing =
+      style.boxSizing;
+
+    mirror.style.letterSpacing =
+      style.letterSpacing;
+
+    mirror.style.wordSpacing =
+      style.wordSpacing;
+
+    mirror.style.width =
+      textarea.clientWidth + "px";
+
+    const before =
+      textarea.value
+      .substring(0,pos);
+
+    mirror.innerHTML =
+      before
+        .replace(/&/g,"&amp;")
+        .replace(/</g,"&lt;")
+        .replace(/>/g,"&gt;")
+        .replace(/\n/g,"<br>")
+      + '<span id="caretMarker">|</span>';
+
+    const marker =
+      document.getElementById(
+        "caretMarker"
+      );
+
+    if(!marker) return;
+
+    const caretTop =
+      marker.offsetTop;
+
+    const targetScroll =
+      caretTop
+      - (textarea.clientHeight / 2);
+
+    textarea.scrollTop =
+      Math.max(0,targetScroll);
+
+  });
+}
+
+
+searchInput.addEventListener(
+  "keydown",
+  function(e){
+
+    // Enter検索
+    if(e.key === "Enter"){
+
+      e.preventDefault();
+
+      runSearch();
+    }
+  }
+);
+
+
+// Escでどこからでも検索解除
+document.addEventListener(
+  "keydown",
+  function(e){
+
+    if(e.key !== "Escape") return;
+
+    if(
+      searchInput.value.trim() === ""
+    ){
+      return;
+    }
+
+    searchInput.value = "";
+
+    searchResults = [];
+
+    currentSearchIndex = 0;
+
+    searchCount.textContent = "";
+
+    // 選択解除
+    const pos = textarea.selectionEnd;
+
+    textarea.setSelectionRange(
+      pos,
+      pos
+    );
+
+    textarea.focus();
+
+  }
+);
+
+
+// Tab移動
+document.addEventListener(
+  "keydown",
+  function(e){
+
+    // 検索文字なし
+    if(
+      e.key !== "Tab" ||
+      searchInput.value.trim() === ""
+    ){
+      return;
+    }
+
+    // ★毎回検索し直す
+    runSearchKeepIndex();
+
+    if(searchResults.length === 0){
+      return;
+    }
+
+    e.preventDefault();
+
+    if(e.shiftKey){
+
+      currentSearchIndex--;
+
+      if(currentSearchIndex < 0){
+        currentSearchIndex =
+          searchResults.length - 1;
+      }
+    }
+    else{
+
+      currentSearchIndex++;
+
+      if(
+        currentSearchIndex >=
+        searchResults.length
+      ){
+        currentSearchIndex = 0;
+      }
+    }
+
+    moveToSearchResult(
+      currentSearchIndex
+    );
+  }
+);
+
+function runSearchKeepIndex(){
+
+  const word =
+    searchInput.value.trim();
+
+  if(!word) return;
+
+  const oldPos =
+    searchResults[currentSearchIndex] || 0;
+
+  searchResults = [];
+
+  const text = textarea.value;
+
+  let index = 0;
+
+  while(true){
+
+    index = text.indexOf(word,index);
+
+    if(index === -1) break;
+
+    searchResults.push(index);
+
+    index += word.length;
+  }
+
+  // 前回位置に近い場所を探す
+  let nearest = 0;
+  let nearestDiff = Infinity;
+
+  searchResults.forEach((pos,i)=>{
+
+    const diff =
+      Math.abs(pos - oldPos);
+
+    if(diff < nearestDiff){
+
+      nearestDiff = diff;
+      nearest = i;
+    }
+  });
+
+  currentSearchIndex = nearest;
+}
+
+
+// Ctrl+F
+document.addEventListener(
+  "keydown",
+  function(e){
+
+    if(
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === "f"
+    ){
+
+      e.preventDefault();
+
+      searchInput.focus();
+      searchInput.select();
+    }
+  }
+);
+
+</script>
+
+</body>
+</html>
+
+このコードに追加する形で
